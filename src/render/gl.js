@@ -451,7 +451,8 @@ float crackMask(vec2 uv, float progress) {
     float edgeAmount = (progress - 0.62) / 0.38;
     for (int i = 0; i < 4; i++) {
       float fi = float(i);
-      vec2 edge = vec2(fi < 2.0 ? fi : (fi - 2.0), fi < 2.0 ? (fi < 1.0 ? 0.0 : 16.0) : (fi < 3.0 ? 0.0 : 16.0));
+      float angle = fi * 1.57079632679;
+      vec2 edge = center + vec2(cos(angle), sin(angle)) * 8.0;
       vec2 inward = center + (edge - center) * edgeAmount;
       mask = max(mask, crackLine(p, inward, edge, 0.26));
     }
