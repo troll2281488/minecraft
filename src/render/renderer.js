@@ -1832,9 +1832,14 @@ void main(){ vec3 color=uColor.rgb; vec3 cell=floor(vLocalPos*8.0);
     // with the block surface (the old exact-coplanar overlay was invisible).
     gl.enable(gl.POLYGON_OFFSET_FILL);
     gl.polygonOffset(-1, -1);
+    // The overlay cube's face winding is opposite to the terrain winding.
+    // Disable back-face culling for this small 36-vertex draw so the visible
+    // side is never discarded by the world's global CULL_FACE state.
+    gl.disable(gl.CULL_FACE);
     gl.bindVertexArray(this.crackVao);
     gl.drawArrays(gl.TRIANGLES, 0, 36);
     gl.bindVertexArray(null);
+    gl.enable(gl.CULL_FACE);
     gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.depthMask(true);
     gl.disable(gl.BLEND);
