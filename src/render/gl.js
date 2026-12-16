@@ -405,71 +405,16 @@ void main() {
 
 export const CRACK_FRAGMENT_SHADER = `#version 300 es
 precision highp float;
+precision highp sampler2DArray;
 in vec2 vUv;
-uniform float uProgress;
+uniform sampler2DArray uCrackStages;
+uniform float uStage;
 out vec4 fragColor;
-
-// Flat-ended, axis-aligned segments give the cracks a square, pixel-like look.
-float squareSegment(vec2 p, vec2 a, vec2 b, float width) {
-  vec2 lo = min(a, b) - vec2(width);
-  vec2 hi = max(a, b) + vec2(width);
-  vec2 outside = max(max(lo - p, p - hi), vec2(0.0));
-  return 1.0 - smoothstep(0.0, 0.22, length(outside));
-}
-
-float crackMask(vec2 uv, float progress) {
-  vec2 p = uv * 16.0;
-  vec2 c = vec2(8.0);
-  float m = 0.0;
-  float reach = 0.7 + progress * 8.8;
-  const vec2 dirs[4] = vec2[4](
-    vec2(1.0, 0.0), vec2(-1.0, 0.0),
-    vec2(0.0, 1.0), vec2(0.0, -1.0)
-  );
-
-  // Four square-edged main fractures grow outwards from the exact centre.
-  for (int i = 0; i < 4; i++) {
-    vec2 d = dirs[i];
-    vec2 side = vec2(-d.y, d.x);
-    vec2 tip = c + d * reach;
-    m = max(m, squareSegment(p, c, tip, 0.19));
-
-    // Side branches appear one after another, each growing at a right angle.
-    float first = clamp((progress - 0.20) / 0.32, 0.0, 1.0) * 2.4;
-    float second = clamp((progress - 0.43) / 0.34, 0.0, 1.0) * 2.0;
-    float third = clamp((progress - 0.68) / 0.30, 0.0, 1.0) * 1.5;
-
-    if (progress > 0.20) {
-      vec2 s1 = c + d * min(reach * 0.34, 2.6);
-      vec2 e1 = s1 + side * first;
-      m = max(m, squareSegment(p, s1, e1, 0.17));
-      // A short second leg makes a stepped, blocky zig-zag fracture.
-      vec2 e1b = e1 + d * (first * 0.48);
-      m = max(m, squareSegment(p, e1, e1b, 0.17));
-    }
-    if (progress > 0.43) {
-      vec2 s2 = c + d * min(reach * 0.68, 5.2);
-      vec2 e2 = s2 - side * second;
-      m = max(m, squareSegment(p, s2, e2, 0.17));
-      vec2 e2b = e2 + d * (second * 0.42);
-      m = max(m, squareSegment(p, e2, e2b, 0.17));
-    }
-    if (progress > 0.68) {
-      vec2 s3 = c + d * min(reach * 0.88, 7.0);
-      vec2 e3 = s3 + side * third;
-      m = max(m, squareSegment(p, s3, e3, 0.16));
-    }
-  }
-
-  return clamp(m, 0.0, 1.0);
-}
-
 void main() {
-  float cracks = crackMask(vUv, clamp(uProgress, 0.0, 1.0));
-  if (cracks < 0.12) discard;
-  // Dark square fracture with a narrow grey edge, readable on varied textures.
-  float edge = crackMask(vUv + vec2(0.012, 0.0), clamp(uProgress, 0.0, 1.0));
-  vec3 color = mix(vec3(0.025), vec3(0.30), edge * 0.55);
-  fragColor = vec4(color, cracks * 0.96);
+  vec4 crack = texture(uCrackStages, vec3(vUv, uStage));
+  if (crack.a < 0.08) discard;
+  float luminance = dot(crack.rgb, vec3(0.299, 0.587, 0.114));
+  vec3 color = mix(vec3(0.055), vec3(0.42), luminance);
+  fragColor = vec4(color, crack.a * 0.92);
 }
-`;
+`;;

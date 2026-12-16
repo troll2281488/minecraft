@@ -447,6 +447,10 @@ void main(){ vec3 color=uColor.rgb; vec3 cell=floor(vLocalPos*8.0);
     gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12);
     gl.bindVertexArray(null);
 
+    // Load the ten original Minecraft block-destruction stages into a tiny
+    // 16x16x10 texture array. They are sampled directly by the crack shader.
+    this._loadCrackStageTextures();
+
     this.avatarVao = gl.createVertexArray();
     gl.bindVertexArray(this.avatarVao);
     this.avatarBuffer = gl.createBuffer();
@@ -461,6 +465,40 @@ void main(){ vec3 color=uColor.rgb; vec3 cell=floor(vLocalPos*8.0);
     this.viewProjection = mat4.create();
     this.projection = mat4.create();
     this.view = mat4.create();
+  },
+
+  _loadCrackStageTextures() {
+    const gl = this.gl;
+    const texture = gl.createTexture();
+    this.crackStageTexture = texture;
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, texture);
+    gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, 16, 16, 10, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+    const loads = Array.from({ length: 10 }, (_, stage) => new Promise(resolve => {
+      const image = new Image();
+      image.onload = () => resolve({ stage, image });
+      image.onerror = () => resolve(null);
+      image.src = new URL(`../../assets/block-destroy/destroy_stage_${stage}.png`, import.meta.url).href;
+    }));
+
+    Promise.all(loads).then(results => {
+      if (results.some(result => !result)) {
+        console.warn('Could not load all Minecraft block-destruction textures.');
+        return;
+      }
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, texture);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      for (const { stage, image } of results) {
+        gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, stage, 16, 16, 1, gl.RGBA, gl.UNSIGNED_BYTE, image);
+      }
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      this.crackStageTexturesReady = true;
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
+    });
   },
 
   _updateTextureAnimations(now = (globalThis.performance?.now?.() ?? Date.now())) {
@@ -1813,14 +1851,18 @@ void main(){ vec3 color=uColor.rgb; vec3 cell=floor(vLocalPos*8.0);
 
   _drawBreakingOverlay(x, y, z) {
     const progress = this.mining.progress;
-    if (!this.mining.target || progress <= 0) return;
+    if (!this.mining.target || progress <= 0 || !this.crackStageTexturesReady) return;
 
     const gl = this.gl;
     const { program, uniforms } = this.crackProgram;
     gl.useProgram(program);
     gl.uniformMatrix4fv(uniforms.uViewProjection, false, this.viewProjection);
     gl.uniform3f(uniforms.uBlockOrigin, x, y, z);
-    gl.uniform1f(uniforms.uProgress, progress);
+    const stage = Math.min(9, Math.max(0, Math.floor(progress * 10)));
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.crackStageTexture);
+    gl.uniform1i(uniforms.uCrackStages, 0);
+    gl.uniform1f(uniforms.uStage, stage);
 
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
