@@ -195,11 +195,15 @@ export class Multiplayer {
         this.firebaseConnected = snap.val() === true;
         if (this.firebaseConnected) {
           this.firebaseError = '';
-          // Firebase executes onDisconnect handlers server-side. Re-register
-          // presence and the room player node after every network restoration.
-          if (!wasConnected && this.roomId) {
-            void this._restoreRoomPresence();
-            void this._flushPendingChatMessages();
+          // Re-arm server-side cleanup before publishing presence on every
+          // connection. This also repairs stale lobby status after Wi-Fi/VPN
+          // changes and browser sleep/wake cycles.
+          if (!wasConnected) {
+            void this._registerUserPresence();
+            if (this.roomId) {
+              void this._restoreRoomPresence();
+              void this._flushPendingChatMessages();
+            }
           }
         }
         this._updateRoomHud();
@@ -209,13 +213,7 @@ export class Multiplayer {
         this._updateRoomHud();
       });
       sessionStorage.setItem('mc_uid', this.uid);
-      await set(ref(this.db, `minecraft_game/users/${this.uid}`), {
-        name: this.nickname, online: true, room: '', ts: Date.now(),
-      });
-      onDisconnect(ref(this.db, `minecraft_game/users/${this.uid}`))
-        .update({ online: false, room: '', ts: Date.now() }).catch(() => {});
-      onDisconnect(ref(this.db, `minecraft_game/players/${this.uid}`))
-        .update({ online: false, room: '' }).catch(() => {});
+      await this._registerUserPresence();
       return true;
     } catch (error) {
       this.connected = false;
@@ -224,6 +222,23 @@ export class Multiplayer {
       this.game.ui.toast(`Firebase недоступен: ${error.message}`, { error: true, duration: 9000 });
       return false;
     }
+  }
+
+  async _registerUserPresence() {
+    if (!this.db || !this.uid) return false;
+    const userRef = ref(this.db, `minecraft_game/users/${this.uid}`);
+    const playerRef = ref(this.db, `minecraft_game/players/${this.uid}`);
+    // Register cleanup first: a disconnect immediately after this point must
+    // not leave a ghost player marked online in the friends list.
+    await onDisconnect(userRef).update({ online: false, room: '' });
+    await onDisconnect(playerRef).update({ online: false, room: '' });
+    await update(userRef, {
+      name: this.nickname, online: true, room: this.roomId || '', ts: Date.now(),
+    });
+    if (this.roomId) {
+      await update(playerRef, { online: true, room: this.roomId, name: this.nickname });
+    }
+    return true;
   }
 
   async setNickname(value) {
@@ -705,17 +720,38 @@ export class Multiplayer {
       this.hudElapsed = 0;
       this._updateRoomHud();
     }
-    // Avoid flooding Firebase on slow links. Never queue multiple stale
-    // position writes: send the newest position only after the prior write ends.
-    const syncInterval = this.serverPingMs > 800 ? 0.65 : this.serverPingMs > 350 ? 0.4 : 0.25;
+    // Coalesce movement snapshots and adapt traffic to measured latency.
+    // On weak links, send less often instead of building a queue of stale
+    // positions that makes the other player appear to freeze and then jump.
+    const syncInterval = this.serverPingMs > 1200 ? 1.0
+      : this.serverPingMs > 650 ? 0.65
+      : this.serverPingMs > 300 ? 0.4 : 0.25;
     if (this.syncElapsed >= syncInterval && !this.syncInFlight) {
       this.syncElapsed = 0;
-      this.syncInFlight = true;
-      const pingStarted = performance.now();
-      update(ref(this.db, `minecraft_game/rooms/${this.roomId}/players/${this.uid}`), this._playerPayload())
-        .then(() => { this.serverPingMs = Math.round(performance.now() - pingStarted); })
-        .catch((error) => console.warn('[multiplayer] player sync:', error))
-        .finally(() => { this.syncInFlight = false; });
+      const payload = this._playerPayload();
+      const previous = this.lastSentPlayerPayload;
+      const moved = !previous ||
+        Math.hypot(payload.x - previous.x, payload.y - previous.y, payload.z - previous.z) >= 0.035 ||
+        Math.abs(payload.yaw - previous.yaw) >= 1.5 ||
+        Math.abs(payload.pitch - previous.pitch) >= 1.5;
+      const changedState = !previous || ['health', 'food', 'gamemode', 'sprinting', 'sneaking',
+        'onGround', 'inWater', 'attackTime', 'heldItem', 'offhandItem']
+        .some((key) => payload[key] !== previous[key]) ||
+        JSON.stringify(payload.armor) !== JSON.stringify(previous.armor);
+      if (moved || changedState || this.syncIdleElapsed >= 2) {
+        this.syncInFlight = true;
+        const pingStarted = performance.now();
+        update(ref(this.db, `minecraft_game/rooms/${this.roomId}/players/${this.uid}`), payload)
+          .then(() => {
+            this.serverPingMs = Math.round(performance.now() - pingStarted);
+            this.lastSentPlayerPayload = payload;
+            this.syncIdleElapsed = 0;
+          })
+          .catch((error) => console.warn('[multiplayer] player sync:', error))
+          .finally(() => { this.syncInFlight = false; });
+      } else {
+        this.syncIdleElapsed = (this.syncIdleElapsed || 0) + syncInterval;
+      }
     }
     if (this.worldSyncElapsed >= 2) {
       this.worldSyncElapsed = 0;
