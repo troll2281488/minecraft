@@ -406,68 +406,70 @@ void main() {
 export const CRACK_FRAGMENT_SHADER = `#version 300 es
 precision highp float;
 in vec2 vUv;
-uniform float uProgress; // continuous 0..1 mining progress
+uniform float uProgress;
 out vec4 fragColor;
 
-float segmentDistance(vec2 p, vec2 a, vec2 b) {
-  vec2 ab = b - a;
-  float h = clamp(dot(p - a, ab) / max(dot(ab, ab), 0.0001), 0.0, 1.0);
-  return length(p - (a + ab * h));
-}
-
-// A deterministic fracture network: main fractures grow from the centre
-// towards the block edges, then short side branches appear as damage increases.
-float crackLine(vec2 p, vec2 a, vec2 b, float width) {
-  return 1.0 - smoothstep(width, width + 0.42, segmentDistance(p, a, b));
+// Flat-ended, axis-aligned segments give the cracks a square, pixel-like look.
+float squareSegment(vec2 p, vec2 a, vec2 b, float width) {
+  vec2 lo = min(a, b) - vec2(width);
+  vec2 hi = max(a, b) + vec2(width);
+  vec2 outside = max(max(lo - p, p - hi), vec2(0.0));
+  return 1.0 - smoothstep(0.0, 0.22, length(outside));
 }
 
 float crackMask(vec2 uv, float progress) {
   vec2 p = uv * 16.0;
-  vec2 center = vec2(8.0);
-  float mask = 0.0;
-  float reach = 1.0 + progress * 10.2;
-  for (int i = 0; i < 8; i++) {
-    float fi = float(i);
-    float angle = fi * 0.78539816339 + 0.10 * sin(fi * 5.3);
-    vec2 dir = vec2(cos(angle), sin(angle));
-    // Slight deterministic bends make the cracks look fractured, not like spokes.
-    vec2 normal = vec2(-dir.y, dir.x);
-    vec2 a = center + dir * 0.25;
-    vec2 mid = center + dir * reach * 0.52 + normal * (0.28 * sin(fi * 7.1));
-    vec2 b = center + dir * reach;
-    mask = max(mask, crackLine(p, a, mid, 0.34));
-    mask = max(mask, crackLine(p, mid, b, 0.34));
+  vec2 c = vec2(8.0);
+  float m = 0.0;
+  float reach = 0.7 + progress * 8.8;
+  const vec2 dirs[4] = vec2[4](
+    vec2(1.0, 0.0), vec2(-1.0, 0.0),
+    vec2(0.0, 1.0), vec2(0.0, -1.0)
+  );
 
-    if (progress > 0.12 + fi * 0.035) {
-      float branchLength = 0.7 + progress * 3.2;
-      vec2 branchStart = mix(a, b, 0.48 + 0.04 * mod(fi, 3.0));
-      vec2 branchEnd = branchStart + normal * (mod(fi, 2.0) < 1.0 ? branchLength : -branchLength);
-      mask = max(mask, crackLine(p, branchStart, branchEnd, 0.28));
+  // Four square-edged main fractures grow outwards from the exact centre.
+  for (int i = 0; i < 4; i++) {
+    vec2 d = dirs[i];
+    vec2 side = vec2(-d.y, d.x);
+    vec2 tip = c + d * reach;
+    m = max(m, squareSegment(p, c, tip, 0.19));
+
+    // Side branches appear one after another, each growing at a right angle.
+    float first = clamp((progress - 0.20) / 0.32, 0.0, 1.0) * 2.4;
+    float second = clamp((progress - 0.43) / 0.34, 0.0, 1.0) * 2.0;
+    float third = clamp((progress - 0.68) / 0.30, 0.0, 1.0) * 1.5;
+
+    if (progress > 0.20) {
+      vec2 s1 = c + d * min(reach * 0.34, 2.6);
+      vec2 e1 = s1 + side * first;
+      m = max(m, squareSegment(p, s1, e1, 0.17));
+      // A short second leg makes a stepped, blocky zig-zag fracture.
+      vec2 e1b = e1 + d * (first * 0.48);
+      m = max(m, squareSegment(p, e1, e1b, 0.17));
+    }
+    if (progress > 0.43) {
+      vec2 s2 = c + d * min(reach * 0.68, 5.2);
+      vec2 e2 = s2 - side * second;
+      m = max(m, squareSegment(p, s2, e2, 0.17));
+      vec2 e2b = e2 + d * (second * 0.42);
+      m = max(m, squareSegment(p, e2, e2b, 0.17));
+    }
+    if (progress > 0.68) {
+      vec2 s3 = c + d * min(reach * 0.88, 7.0);
+      vec2 e3 = s3 + side * third;
+      m = max(m, squareSegment(p, s3, e3, 0.16));
     }
   }
 
-  // Late-stage hairline fractures reach the outer edges of the visible face.
-  if (progress > 0.62) {
-    float edgeAmount = (progress - 0.62) / 0.38;
-    for (int i = 0; i < 4; i++) {
-      float fi = float(i);
-      float angle = fi * 1.57079632679;
-      vec2 edge = center + vec2(cos(angle), sin(angle)) * 8.0;
-      vec2 inward = center + (edge - center) * edgeAmount;
-      mask = max(mask, crackLine(p, inward, edge, 0.26));
-    }
-  }
-  return clamp(mask, 0.0, 1.0);
+  return clamp(m, 0.0, 1.0);
 }
 
 void main() {
-  float damage = clamp(uProgress, 0.0, 1.0);
-  float cracks = crackMask(vUv, damage);
-  if (cracks < 0.18) discard;
-  // High-contrast charcoal fractures with a subtle lighter rim remain visible
-  // on both bright and dark block textures.
-  float rim = crackMask(vUv + vec2(0.006, -0.004), damage);
-  vec3 color = mix(vec3(0.035), vec3(0.24), smoothstep(0.25, 0.85, rim - cracks + 0.5));
-  fragColor = vec4(color, cracks * (0.88 + damage * 0.10));
+  float cracks = crackMask(vUv, clamp(uProgress, 0.0, 1.0));
+  if (cracks < 0.12) discard;
+  // Dark square fracture with a narrow grey edge, readable on varied textures.
+  float edge = crackMask(vUv + vec2(0.012, 0.0), clamp(uProgress, 0.0, 1.0));
+  vec3 color = mix(vec3(0.025), vec3(0.30), edge * 0.55);
+  fragColor = vec4(color, cracks * 0.96);
 }
 `;
