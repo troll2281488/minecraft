@@ -254,6 +254,7 @@ export class Multiplayer {
   }
 
   async showLobby() {
+    this._stopLobbyPresence();
     for (const unsubscribe of this.unsubscribers.splice(0)) unsubscribe();
     const ok = this.connected && this.db ? true : await this.init();
     const rooms = document.getElementById('mp-rooms-list');
@@ -263,6 +264,15 @@ export class Multiplayer {
       people.textContent = '';
       return;
     }
+    // The lobby is also an online state. Keep a lightweight heartbeat while
+    // the player is browsing rooms; without it, friends could see stale status
+    // after returning to the menu or leaving the game open there.
+    this._lobbyPresenceTimer = setInterval(() => {
+      if (!this.db || !this.firebaseConnected || this.roomId) return;
+      update(ref(this.db, `minecraft_game/users/${this.uid}`), {
+        name: this.nickname, online: true, room: '', ts: Date.now(),
+      }).catch((error) => console.warn('[multiplayer] lobby presence:', error));
+    }, 10000);
     this._listen(onValue, ref(this.db, 'minecraft_game/rooms'), (snap) => {
       rooms.replaceChildren();
       // Rooms are durable sessions, not disposable presence lists. Keep an
@@ -371,6 +381,7 @@ export class Multiplayer {
   }
 
   async _joinRoom(rawCode) {
+    this._stopLobbyPresence();
     if (!this.db && !(await this.init())) return false;
     const code = String(rawCode || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
     if (!code) {
@@ -582,6 +593,13 @@ export class Multiplayer {
     document.getElementById('mp-screen').classList.add('hidden');
     this.game.ui.toast(`Подключено к комнате ${code}`);
     return true;
+  }
+
+  _stopLobbyPresence() {
+    if (this._lobbyPresenceTimer) {
+      clearInterval(this._lobbyPresenceTimer);
+      this._lobbyPresenceTimer = null;
+    }
   }
 
   async _restoreRoomPresence() {
