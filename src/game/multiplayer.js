@@ -480,10 +480,21 @@ export class Multiplayer {
         if (room.hostUid !== hostUid) update(ref(this.db, `minecraft_game/rooms/${code}`), { hostUid })
           .catch((error) => console.warn('[multiplayer] host election:', error));
       }
-      for (const uid of this.remotePlayers.keys()) if (!players[uid]) this.remotePlayers.delete(uid);
+      const snapshotTime = Date.now();
+      // A brief Firebase disconnect can temporarily remove a peer's presence
+      // node. Keep the last avatar for a grace period instead of making friends
+      // blink out of the world during a weak connection.
+      for (const [uid, remote] of this.remotePlayers) {
+        if (!players[uid]) {
+          remote.missingSince ??= snapshotTime;
+        } else {
+          remote.missingSince = 0;
+        }
+      }
       for (const [uid, p] of Object.entries(players)) {
         if (uid === this.uid || !Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z)) continue;
-        const current = this.remotePlayers.get(uid) || { id: uid, name: safeName(p.name), x: p.x, y: p.y, z: p.z, yaw: p.yaw || 0, targetX: p.x, targetY: p.y, targetZ: p.z, targetYaw: p.yaw || 0 };
+        const current = this.remotePlayers.get(uid) || { id: uid, name: safeName(p.name), x: p.x, y: p.y, z: p.z, yaw: p.yaw || 0, targetX: p.x, targetY: p.y, targetZ: p.z, targetYaw: p.yaw || 0, missingSince: 0 };
+        current.missingSince = 0;
         applyRemotePlayerState(current, p);
         this.remotePlayers.set(uid, current);
       }
@@ -717,8 +728,16 @@ export class Multiplayer {
   tick(dt) {
     this.pvpCooldown = Math.max(0, this.pvpCooldown - 1);
     this._applyPendingBlocks();
-    for (const p of this.remotePlayers.values()) {
-      const alpha = Math.min(1, dt * 12);
+    const now = Date.now();
+    for (const [uid, p] of this.remotePlayers) {
+      if (p.missingSince && now - p.missingSince > 15000) {
+        this.remotePlayers.delete(uid);
+        continue;
+      }
+      // Smooth packet jitter, but catch up faster after a long pause so the
+      // avatar does not trail far behind on a high-latency connection.
+      const distance = Math.hypot(p.targetX - p.x, p.targetY - p.y, p.targetZ - p.z);
+      const alpha = Math.min(1, dt * (distance > 3 ? 18 : 10));
       const moving = Math.hypot(p.targetX - p.x, p.targetZ - p.z) > 0.002;
       p.walking = moving;
       if (moving) p.walkPhase = (p.walkPhase || 0) + dt * 11;
