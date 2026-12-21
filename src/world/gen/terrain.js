@@ -460,6 +460,31 @@ export class TerrainGenerator {
       }
       chunk.setBiome(x, 64, z, 'mc:nether_wastes');
     }
+
+    // Ancient debris is scarce and buried inside solid netherrack. The current
+    // Nether generator creates floating rock shelves rather than a full 3D
+    // dimension, so constrain attempts to the lower interior of those shelves;
+    // never place ore in the lava sea or in open air. Position-seeded RNG keeps
+    // the result stable across worker order and browser sessions.
+    const debris = S['mc:ancient_debris'];
+    if (debris) {
+      const rng = positionalRandom(this.seed, chunk.cx, 0xadeb, chunk.cz, 0xadeb);
+      for (let vein = 0, veins = 1 + rng.nextInt(2); vein < veins; vein++) {
+        let x = rng.nextInt(CHUNK_SIZE);
+        let z = rng.nextInt(CHUNK_SIZE);
+        let y = 34 + rng.nextInt(15);
+        const length = 1 + rng.nextInt(2);
+        for (let n = 0; n < length; n++) {
+          if (y >= MIN_Y && y < MAX_Y && chunk.getBlock(x, y, z).block.id === 'mc:netherrack') {
+            chunk.setBlock(x, y, z, debris);
+          }
+          x = Math.max(0, Math.min(CHUNK_SIZE - 1, x + rng.nextInt(3) - 1));
+          z = Math.max(0, Math.min(CHUNK_SIZE - 1, z + rng.nextInt(3) - 1));
+          y = Math.max(32, Math.min(50, y + rng.nextInt(3) - 1));
+        }
+      }
+    }
+
     this.placeNetherFortress(chunk, baseX, baseZ);
     chunk.rebuildHeightmap();
     chunk.generatedStage = GEN_STAGE.FEATURES;
