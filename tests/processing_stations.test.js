@@ -59,6 +59,22 @@ describe('Java processing stations', () => {
     assertEqual(blast.output.count, 1);
   });
 
+  it('smelts ancient debris into netherite scrap in furnace and blast furnace', () => {
+    assertEqual(SMELTING.get('mc:ancient_debris')?.result, 'mc:netherite_scrap');
+    assertEqual(BLASTING.get('mc:ancient_debris')?.result, 'mc:netherite_scrap');
+    const furnace = new Furnace('furnace');
+    furnace.input = ItemStack.of('mc:ancient_debris', 1);
+    furnace.fuel = ItemStack.of('mc:coal', 1);
+    for (let i = 0; i < 200; i++) furnace.tick();
+    assertEqual(furnace.output.item.id, 'mc:netherite_scrap');
+    assertEqual(furnace.output.count, 1);
+    const blast = new Furnace('blast_furnace');
+    blast.input = ItemStack.of('mc:ancient_debris', 1);
+    blast.fuel = ItemStack.of('mc:coal', 1);
+    for (let i = 0; i < 100; i++) blast.tick();
+    assertEqual(blast.output.item.id, 'mc:netherite_scrap');
+  });
+
   it('persists station type, fuel, progress and inventory through serialization', () => {
     const smoker = new Furnace('smoker');
     smoker.input = ItemStack.of('mc:raw_cod', 1);
