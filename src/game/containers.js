@@ -17,7 +17,7 @@ export const SMELT_TICKS = 200;
 export const SMELTING_XP = new Map([
   ['mc:oak_log', 0.1], ['mc:birch_log', 0.1], ['mc:spruce_log', 0.1],
   ['mc:jungle_log', 0.1], ['mc:acacia_log', 0.1], ['mc:dark_oak_log', 0.1],
-  ['mc:iron_ore', 0.7], ['mc:gold_ore', 1.0], ['mc:stone', 0.1],
+  ['mc:iron_ore', 0.7], ['mc:gold_ore', 1.0], ['mc:ancient_debris', 0.7], ['mc:stone', 0.1],
   ['mc:sand', 0.1], ['mc:cobblestone', 0.1],
   ['mc:raw_beef', 0.35], ['mc:raw_porkchop', 0.35],
   ['mc:raw_chicken', 0.35], ['mc:raw_mutton', 0.35],
@@ -37,6 +37,7 @@ export const SMELTING = new Map([
   ['mc:dark_oak_log',  { result: 'mc:charcoal', count: 1 }],
   ['mc:iron_ore',     { result: 'mc:iron_ingot', count: 1 }],
   ['mc:gold_ore',     { result: 'mc:gold_ingot', count: 1 }],
+  ['mc:ancient_debris', { result: 'mc:netherite_scrap', count: 1 }],
   ['mc:sand',         { result: 'mc:glass', count: 1 }],
   ['mc:cobblestone',  { result: 'mc:stone', count: 1 }],
   ['mc:stone',        { result: 'mc:smooth_stone', count: 1 }],
@@ -67,6 +68,7 @@ export const SMOKING = new Map([
 export const BLASTING = new Map([
   ['mc:iron_ore', { result: 'mc:iron_ingot', count: 1 }],
   ['mc:gold_ore', { result: 'mc:gold_ingot', count: 1 }],
+  ['mc:ancient_debris', { result: 'mc:netherite_scrap', count: 1 }],
 ]);
 
 /** Remove one item from a stack, returning the stack or the empty stack. */
