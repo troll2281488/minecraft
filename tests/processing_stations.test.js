@@ -14,6 +14,9 @@ describe('Java processing stations', () => {
     assertEqual(RECIPES.producing('mc:smoker').length, 1);
     assertEqual(RECIPES.producing('mc:blast_furnace').length, 1);
     assertEqual(RECIPES.validate().length, 0);
+    assertEqual(!!BLOCKS.get('mc:ancient_debris'), true);
+    assertEqual(!!ITEMS.get('mc:ancient_debris'), true);
+    assertEqual(!!ITEMS.get('mc:netherite_scrap'), true);
   });
 
   it('smelts stone into smooth stone in a regular furnace', () => {
