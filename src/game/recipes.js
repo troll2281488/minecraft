@@ -32,6 +32,20 @@ recipes.push({ result: 'mc:powered_rail', count: 6, pattern: ['G G', 'GSG', 'GRG
 recipes.push({ result: 'mc:detector_rail', count: 6, pattern: ['I I', 'IPI', 'IRI'], key: { I: 'mc:iron_ingot', P: 'mc:stone_pressure_plate', R: 'mc:redstone' } });
 recipes.push({ result: 'mc:activator_rail', count: 6, pattern: ['ISI', 'IRI', 'ISI'], key: { I: 'mc:iron_ingot', S: 'mc:stick', R: 'mc:redstone_torch' } });
 
+// -- Netherite progression and smithing station ---------------------------
+recipes.push({
+  result: 'mc:netherite_ingot', count: 1,
+  ingredients: [
+    'mc:netherite_scrap', 'mc:netherite_scrap', 'mc:netherite_scrap', 'mc:netherite_scrap',
+    'mc:gold_ingot', 'mc:gold_ingot', 'mc:gold_ingot', 'mc:gold_ingot',
+  ],
+});
+recipes.push({
+  result: 'mc:smithing_table', count: 1,
+  pattern: ['II', 'PP', 'PP'],
+  key: { I: 'mc:iron_ingot', P: '#mc:planks' },
+});
+
 // -- Enchanting and repair stations ---------------------------------------
 recipes.push({ result: 'mc:enchanting_table', count: 1, pattern: [' B ', 'ODO', 'OOO'], key: { B: 'mc:book', O: 'mc:obsidian', D: 'mc:diamond' } });
 recipes.push({ result: 'mc:anvil', count: 1, pattern: ['BBB', ' I ', 'III'], key: { B: 'mc:iron_block', I: 'mc:iron_ingot' } });
