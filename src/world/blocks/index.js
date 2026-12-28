@@ -115,6 +115,10 @@ stoneLike('mc:red_nether_bricks', 'red_nether_bricks', 2, 6);
 stoneLike('mc:nether_gold_ore', 'nether_gold_ore', 3, 3);
 // Ancient debris is deliberately rare and requires a diamond-tier pickaxe.
 stoneLike('mc:ancient_debris', 'ancient_debris', 30, 1200, 3);
+define('mc:smithing_table', {
+  hardness: 2.5, resistance: 2.5, tool: 'axe', soundGroup: 'wood',
+  texture: 'smithing_table',
+});
 define('mc:glowstone', {
   hardness: 0.3, resistance: 0.3, tool: 'pickaxe', soundGroup: 'glass',
   lightEmission: 15, texture: 'glowstone',
@@ -863,6 +867,7 @@ const MATERIALS = [
   ['mc:charcoal', { fuelTicks: 1600 }],
     ['mc:iron_ingot', {}],
   ['mc:netherite_scrap', { rarity: 'uncommon' }],
+  ['mc:netherite_ingot', { rarity: 'uncommon' }],
   ['mc:copper_ingot', {}],
   ['mc:gold_ingot', {}],
   ['mc:gold_nugget', {}],
