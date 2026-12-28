@@ -59,6 +59,25 @@ describe('Java processing stations', () => {
     assertEqual(blast.output.count, 1);
   });
 
+  it('registers the smithing table and crafts netherite ingots from four scraps and four gold ingots', () => {
+    assertEqual(!!BLOCKS.get('mc:smithing_table'), true);
+    assertEqual(!!ITEMS.get('mc:smithing_table'), true);
+    assertEqual(!!ITEMS.get('mc:netherite_ingot'), true);
+    const recipe = RECIPES.producing('mc:netherite_ingot')[0];
+    assertEqual(recipe?.type, 'shapeless');
+    const grid = [
+      ItemStack.of('mc:netherite_scrap'), ItemStack.of('mc:netherite_scrap'),
+      ItemStack.of('mc:netherite_scrap'), ItemStack.of('mc:netherite_scrap'),
+      ItemStack.of('mc:gold_ingot'), ItemStack.of('mc:gold_ingot'),
+      ItemStack.of('mc:gold_ingot'), ItemStack.of('mc:gold_ingot'),
+      ItemStack.EMPTY.clone(),
+    ];
+    assertEqual(RECIPES.match(grid, 3)?.result, 'mc:netherite_ingot');
+    assertEqual(RECIPES.resultOf(RECIPES.match(grid, 3)).item.id, 'mc:netherite_ingot');
+    assertEqual(RECIPES.producing('mc:smithing_table').length, 1);
+    assertEqual(RECIPES.validate().length, 0);
+  });
+
   it('smelts ancient debris into netherite scrap in furnace and blast furnace', () => {
     assertEqual(SMELTING.get('mc:ancient_debris')?.result, 'mc:netherite_scrap');
     assertEqual(BLASTING.get('mc:ancient_debris')?.result, 'mc:netherite_scrap');
