@@ -99,7 +99,7 @@ Reference target for this compatibility track is **Minecraft: Java Edition 1.19.
 | Player death XP | Drop 7 × current level, capped at 100; `keepInventory` preserves XP | 🟡 *(Overworld Survival deaths with `keepInventory=false`; death-orb restoration across dimensions is not yet supported)* |
 | Monster spawners | Active within 16 blocks; up to four mobs per cycle; 200–799 tick delay; six-mob local cap; dungeon rooms generate a spawner | 🟡 *(activation, delay, cap, local save state and zombie/skeleton/spider dungeon selection are implemented; light checks, exact vanilla collision rules, network authority and loot tables remain incomplete)* |
 | Monster spawner mining XP | Survival pickaxe break releases 15–43 XP; spawner itself never drops | 🟡 *(mining reward is implemented; Silk Touch is not implemented and spawners never drop as items)* |
-| Stonecutting / smithing / brewing | yes | ⬜ |
+| Stonecutting / smithing / brewing | yes | 🟡 *(netherite ingot and smithing-table crafting are implemented; the interactive equipment-upgrade screen and brewing remain pending)* |
 
 ## World generation
 
